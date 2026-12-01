@@ -62,6 +62,10 @@ main{max-width:1280px;margin:0 auto;padding:14px max(3vw,12px)}
 .hdots{position:absolute;top:10px;left:0;right:0;display:flex;gap:6px;justify-content:center}.hdots i{width:9px;height:9px;border-radius:50%;background:#fff7}.hdots i.on{background:var(--red2)}
 @media(max-width:700px){.hero.wc .in{max-width:100%}.hcar{position:relative;right:auto;top:auto;transform:none;width:calc(100% - 32px);margin:16px auto 0}}
 .netst{display:block;margin-top:2px;font-size:12px;font-weight:700;color:#bdb5b7}.netst.ok{color:#3fd58a}.netst.pend,.netst.saving{color:var(--gold)}.netst.off,.netst.err{color:var(--red2)}
+.av.win{border:3px solid var(--gold);box-shadow:0 0 0 4px #f2b63240}
+.crown{display:block;font-size:30px;line-height:1;margin-bottom:-6px}.crown.sm{font-size:22px;margin-bottom:-4px}
+.cmpnote{margin-top:16px;background:#ffffff0d;border-radius:12px;padding:12px 16px;font-size:15px}.cmpnote p{margin:4px 0}.gold{color:var(--gold)}
+.wincard{margin-top:12px;text-align:center;background:linear-gradient(135deg,#2a2208,#0f0e10);border:1px solid #f2b63266;border-radius:16px;padding:16px}.wincard .av{margin:0 auto}.wincard h3{font-size:clamp(30px,6vw,44px);color:var(--gold);margin-top:8px}.wincard p{margin:4px 0 0;color:#ddd}
 .hero .in{position:relative;z-index:1;padding:clamp(18px,4vw,36px);max-width:640px}
 .hero h1{font-size:clamp(48px,9vw,96px)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -283,6 +287,7 @@ function render(){
  $('top').innerHTML='<span class="logo">'+(lg?'<img alt="" src="'+lg+'">':esc((S.team.name.replace(/^team\s+/i,'')[0]||'I').toUpperCase()))+'</span><div><b>'+esc(S.team.name)+'</b><small>'+esc(S.team.sub)+'</small><small id="netst" class="netst"></small></div><span class="sp"></span>'+(canEdit?'<button class="btn ghost sm" data-a="settings">Editar equipo</button><button class="btn ghost sm" data-a="logout">Salir</button>':'<button class="btn ghost sm" data-a="login">Entrar para editar</button>');
  const r=route();
  setTimeout(paint,0);
+ if(!canEdit)setTimeout(()=>document.querySelectorAll('#app .edit,#top .edit').forEach(e=>e.remove()),0);
  $('nav').innerHTML=ROUTES.map(([k,l,d])=>'<a href="#'+k+'" class="'+(k===r?'on':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'+(k==='anotar'&&!canEdit?'Juegos':l)+(k==='anotar'&&L&&canEdit?' •':'')+'</a>').join('');
  $('app').innerHTML=!loaded?'<p class="mute" style="padding:48px 0;text-align:center">Cargando…</p>':{inicio:vInicio,bateo:vBateo,lideres:vLideres,comparar:vComparar,roster:vRoster,anotar:vAnotar}[r]();
 }
@@ -347,13 +352,20 @@ function vLideres(){
 function vComparar(){
  let h='<h1 class="ptitle">Comparador</h1>';
  if(S.players.length<2)return h+emptyMsg('Necesitas al menos 2 jugadores en el Roster para comparar.','<a class="btn red" href="#roster">Ir al Roster</a>');
+ const CK=['avg','obp','slg','ops','hr','rbi','r','h','sb','rap','len'];const lead=n=>{const x=ST[ui.c1],y=ST[ui.c2];if(!x||!y||ui.c1===ui.c2)return false;let p=0,q=0;for(const k of CK){if(x[k]>y[k])p++;else if(y[k]>x[k])q++}return n===1?p>q:q>p};
  const opts=v=>'<option value="">Toca para elegir</option>'+S.players.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===v?' selected':'')+'>'+esc(p.name)+'</option>').join('');
- h+='<div class="blk" style="margin-bottom:12px"><h2 style="font-size:34px">¿Quieres comparar jugadores?</h2><p class="mute">Elige a dos y te decimos, con los números en la mano, quién está rindiendo mejor.</p><div class="vs" style="margin-top:12px"><div>'+(PL(ui.c1)?av(PL(ui.c1),'lg'):'')+'<select id="c1" aria-label="Jugador 1">'+opts(ui.c1)+'</select></div><span class="d" style="font-size:30px">VS</span><div>'+(PL(ui.c2)?av(PL(ui.c2),'lg'):'')+'<select id="c2" aria-label="Jugador 2">'+opts(ui.c2)+'</select></div></div>';
+ h+='<div class="blk" style="margin-bottom:12px"><h2 style="font-size:34px">¿Quieres comparar jugadores?</h2><p class="mute">Elige a dos y te decimos, con los números en la mano, quién está rindiendo mejor.</p><div class="vs" style="margin-top:12px"><div>'+(PL(ui.c1)?(lead(1)?'<span class="crown sm">👑</span>':'')+av(PL(ui.c1),'lg'+(lead(1)?' win':'')):'')+'<select id="c1" aria-label="Jugador 1">'+opts(ui.c1)+'</select></div><span class="d" style="font-size:30px">VS</span><div>'+(PL(ui.c2)?(lead(2)?'<span class="crown sm">👑</span>':'')+av(PL(ui.c2),'lg'+(lead(2)?' win':'')):'')+'<select id="c2" aria-label="Jugador 2">'+opts(ui.c2)+'</select></div></div>';
  const a=PL(ui.c1),b=PL(ui.c2);
  if(a&&b&&a!==b){const A=ST[a.id],B=ST[b.id];const ks=['avg','obp','slg','ops','hr','rbi','r','h','sb','rap','len'];let wa=0,wb=0;
   const rows=ks.map(k=>{const x=A[k],y=B[k],mx=Math.max(x,y)||1;if(x>y)wa++;else if(y>x)wb++;return '<div class="cmprow"><b class="'+(x>y?'w':'')+'">'+fv(k,x)+'</b><div class="bar l"><i style="width:'+x/mx*100+'%"></i></div><span style="text-align:center">'+M[k].l+'</span><div class="bar"><i style="width:'+y/mx*100+'%;background:var(--gold)"></i></div><b class="'+(y>x?'w':'')+'">'+fv(k,y)+'</b></div>'}).join('');
-  const v=wa===wb?'Están parejos: '+wa+' a '+wb+'.':(wa>wb?a.name:b.name)+' gana en '+Math.max(wa,wb)+' de '+ks.length+' renglones.';
-  h+='<div style="margin-top:16px">'+rows+'</div><h3 style="font-size:28px;text-align:center;margin-top:12px;color:var(--gold)">'+esc(v)+'</h3>';
+  const LA=ks.filter(k=>A[k]>B[k]).map(k=>M[k].l),LBk=ks.filter(k=>B[k]>A[k]).map(k=>M[k].l),LT=ks.filter(k=>A[k]===B[k]).map(k=>M[k].l);
+  const W=wa>wb?a:wb>wa?b:null,Lo=W===a?b:a,WL=W===a?LA:LBk,LL=W===a?LBk:LA,lst=x=>x.length?esc(x.join(', ')):'ningún renglón';
+  let note='<div class="cmpnote">';
+  if(W)note+='<p><b class="gold">'+esc(short(W.name))+' gana en:</b> '+lst(WL)+'</p><p><b>'+esc(short(Lo.name))+' gana en:</b> '+lst(LL)+'</p>';
+  else note+='<p><b class="gold">'+esc(short(a.name))+' gana en:</b> '+lst(LA)+'</p><p><b class="gold">'+esc(short(b.name))+' gana en:</b> '+lst(LBk)+'</p>';
+  if(LT.length)note+='<p><b>Empatan en:</b> '+lst(LT)+'</p>';note+='</div>';
+  const card=W?'<div class="wincard"><span class="crown">👑</span>'+av(W,'lg win')+'<h3 class="d">'+esc(W.name)+'</h3><p>Gana en <b>'+WL.length+' de '+ks.length+'</b> renglones</p></div>':'<div class="wincard"><h3 class="d">Están parejos</h3><p>Cada uno gana en <b>'+wa+'</b> renglones</p></div>';
+  h+='<div style="margin-top:16px">'+rows+'</div>'+note+card;
  }else h+='<p class="mute" style="text-align:center;margin-top:14px">Elige a los dos jugadores.</p>';
  h+='</div>';
  const q=S.players.filter(p=>ST[p.id].ab>0);let best=null;
@@ -380,34 +392,40 @@ function endHalf(){L.outs=0;L.bases=[null,null,null];if(L.half===0)L.half=1;else
 function linescore(line,n,opp,first,us,them){n=Math.max(n,line.us.length,line.them.length);
  const rows=[[S.team.name,line.us,us],[opp,line.them,them]];if(!first)rows.reverse();
  return '<div class="scroll"><table><tr><th>Equipo</th>'+Array.from({length:n},(_,i)=>'<th>'+(i+1)+'</th>').join('')+'<th>C</th></tr>'+rows.map(([t,a,r])=>'<tr><td><b>'+esc(t)+'</b></td>'+Array.from({length:n},(_,i)=>'<td>'+(a[i]??'')+'</td>').join('')+'<td><b class="d" style="font-size:22px">'+r+'</b></td></tr>').join('')+'</table></div>'}
-const PLAYS={s1:{l:'Sencillo',b:1,adv:1,hit:1},s2:{l:'Doble',b:2,adv:2,hit:2},s3:{l:'Triple',b:3,adv:3,hit:3},hr:{l:'Jonrón',b:4,adv:4,hit:4},bb:{l:'Base por bolas',b:1,force:1},so:{l:'Ponche',b:0,adv:0},out:{l:'Out (rolata o elevado)',b:0,adv:0},sf:{l:'Sacrificio',b:0,adv:1},e:{l:'Llegó por error',b:1,adv:1},fc:{l:'Bola ocupada (FC)',b:1,fc:1}};
-const curBat=()=>L.lineup[L.bi%L.lineup.length];
+const PLAYS={s1:{l:'Sencillo',b:1,adv:1,hit:1},s2:{l:'Doble',b:2,adv:2,hit:2},s3:{l:'Triple',b:3,adv:3,hit:3},hr:{l:'Jonrón',b:4,adv:4,hit:4},bb:{l:'Base por bolas',b:1,force:1},so:{l:'Ponche',b:0,adv:0},out:{l:'Out (rolata o elevado)',b:0,adv:0},sf:{l:'Sacrificio',b:0,adv:1},e:{l:'Llegó por error',b:1,adv:1},fc:{l:'Bola ocupada (FC)',b:1,fc:1},dp:{l:'Doble play',b:0,dp:1}};
+const curBat=()=>ourTurn()?L.lineup[L.bi%L.lineup.length]:'RIVAL';
+const rn=id=>id==='RIVAL'||id==='R'?'Corredor rival':nm(id);
+const plabel=k=>!ourTurn()&&k==='e'?'Error nuestro':PLAYS[k].l;
+const canDP=()=>L.outs<2&&L.bases.some(Boolean);
 function defaults(k){const P=PLAYS[k],B=L.bases,mv=[];
  for(let base=3;base>=1;base--){const id=B[base-1];if(!id)continue;let d;
-  if(P.force){d=base===1?2:base===2?(B[0]?3:2):(B[0]&&B[1]?4:3)}else if(P.fc){d=base===1?0:base}else d=Math.min(4,base+P.adv);
-  mv.push({id,from:base,d})}
+  if(P.force){d=base===1?2:base===2?(B[0]?3:2):(B[0]&&B[1]?4:3)}else if(P.fc){d=base===1?0:base}else if(P.dp){const lead=B[0]?1:B[1]?2:3;d=base===lead?0:base}else d=Math.min(4,base+P.adv);
+  mv.push({id:ourTurn()?id:'R',from:base,d})}
  mv.push({id:curBat(),from:0,d:P.b});return mv}
-function applyPlay(k,mv,rbi){
+function applyPlay(k,mv,rbi,fielder){
  const occ={};for(const m of mv)if(m.d>=1&&m.d<=3){if(occ[m.d])return toast('Dos corredores no pueden quedar en la misma base');occ[m.d]=1}
- snap();const id=curBat(),b=LB(id),P=PLAYS[k];
- if(k!=='bb'&&k!=='sf')b.ab++;if(P.hit){b.h++;if(P.hit===2)b.d2++;if(P.hit===3)b.d3++;if(P.hit===4)b.hr++}
- if(k==='bb')b.bb++;if(k==='so')b.so++;if(k==='sf')b.sf++;b.rbi+=Math.max(0,+rbi||0);
- const nb=[null,null,null];let runs=0;
- for(const m of mv){if(m.d===0)L.outs++;else if(m.d===4){runs++;LB(m.id).r++}else nb[m.d-1]=m.id}
- L.bases=nb;L.us+=runs;padCur();L.line.us[L.inning-1]+=runs;
- L.log.unshift(L.inning+(L.half?'B':'A')+' · '+nm(id)+': '+P.l+(runs?' · '+runs+(runs>1?' carreras':' carrera'):''));
- L.bi++;if(L.outs>=3)endHalf();saveLive();closeM();render();
+ snap();const our=ourTurn(),id=curBat(),P=PLAYS[k],p=our?null:LP(L.pitcher);
+ if(our){const b=LB(id);if(k!=='bb'&&k!=='sf')b.ab++;if(P.hit){b.h++;if(P.hit===2)b.d2++;if(P.hit===3)b.d3++;if(P.hit===4)b.hr++}
+  if(k==='bb')b.bb++;if(k==='so')b.so++;if(k==='sf')b.sf++;b.rbi+=Math.max(0,+rbi||0)}
+ else{if(P.hit)p.h++;if(k==='bb')p.bb++;if(k==='so')p.so++;if(k==='e'&&fielder&&PL(fielder))LB(fielder).e++}
+ const nb=[null,null,null];let runs=0,outs=0;
+ for(const m of mv){if(m.d===0)outs++;else if(m.d===4){runs++;if(our)LB(m.id).r++}else nb[m.d-1]=our?m.id:'R'}
+ L.outs+=outs;L.bases=nb;padCur();
+ if(our){L.us+=runs;L.line.us[L.inning-1]+=runs}else{L.them+=runs;L.line.them[L.inning-1]+=runs;p.r+=runs;p.outs+=Math.min(outs,3)}
+ L.log.unshift(L.inning+(L.half?'B':'A')+' · '+(our?nm(id):L.opp)+': '+plabel(k)+(k==='e'&&!our&&fielder?' ('+nm(fielder)+')':'')+(runs?' · '+runs+(runs>1?' carreras':' carrera'):''));
+ if(our)L.bi++;else L.rbi=(L.rbi||0)+1;if(L.outs>=3)endHalf();saveLive();closeM();render();
 }
+function playBtns(){return Object.entries(PLAYS).map(([k,p])=>'<button data-a="play" data-v="'+k+'" class="'+(p.hit?'hit':['so','out','sf','dp'].includes(k)?'o':'')+'"'+(k==='dp'&&!canDP()?' disabled style="opacity:.4"':'')+'>'+plabel(k)+'</button>').join('')}
 function vAnotar(){
  if(!canEdit)return '<h1 class="ptitle">Juegos</h1>'+gamesList();
  if(!L)return vSetup();
- const our=ourTurn(),dia='<svg class="dia" viewBox="0 0 200 180" role="img" aria-label="Bases ocupadas"><path d="M100 160 L170 90 L100 20 L30 90 Z" fill="#1f6b3a" stroke="#fff3" stroke-width="2"/><circle cx="100" cy="95" r="7" fill="#c8a272"/>'+[[170,90],[100,20],[30,90]].map(([x,y],i)=>'<rect x="'+(x-11)+'" y="'+(y-11)+'" width="22" height="22" transform="rotate(45 '+x+' '+y+')" fill="'+(our&&L.bases[i]?'#ff4049':'#fff')+'" stroke="#0f0e10" stroke-width="2"/>').join('')+'<path d="M92 152 h16 v8 l-8 8 l-8 -8z" fill="#fff"/></svg>';
+ const our=ourTurn(),dia='<svg class="dia" viewBox="0 0 200 180" role="img" aria-label="Bases ocupadas"><path d="M100 160 L170 90 L100 20 L30 90 Z" fill="#1f6b3a" stroke="#fff3" stroke-width="2"/><circle cx="100" cy="95" r="7" fill="#c8a272"/>'+[[170,90],[100,20],[30,90]].map(([x,y],i)=>'<rect x="'+(x-11)+'" y="'+(y-11)+'" width="22" height="22" transform="rotate(45 '+x+' '+y+')" fill="'+(L.bases[i]?'#ff4049':'#fff')+'" stroke="#0f0e10" stroke-width="2"/>').join('')+'<path d="M92 152 h16 v8 l-8 8 l-8 -8z" fill="#fff"/></svg>';
  let h='<div class="row"><h1 class="ptitle" style="flex:1">Anotando vs '+esc(L.opp)+'</h1><button class="btn sm" data-a="undo" '+(L.undo.length?'':'disabled')+'>↶ Deshacer</button><button class="btn sm red" data-a="finish">Finalizar juego</button></div>';
- h+='<div class="board" style="margin-bottom:12px"><div class="blk">'+linescore(L.line,L.inn,L.opp,L.first,L.us,L.them)+'<div class="row" style="margin-top:12px"><span class="d" style="font-size:28px;flex:1">'+(L.half?'Baja':'Alta')+' del '+L.inning+'</span><span class="outs">'+[0,1,2].map(i=>'<i class="'+(i<L.outs?'on':'')+'"></i>').join('')+'</span><span class="mute">'+L.outs+' out'+(L.outs===1?'':'s')+'</span></div><p class="mute" style="margin:6px 0 0">Batea: <b style="color:#fff">'+(our?esc(S.team.name):esc(L.opp))+'</b></p></div><div class="blk">'+dia+(our?'<div class="mute" style="font-size:14px;text-align:center">'+['1ra','2da','3ra'].map((b,i)=>b+': '+(L.bases[i]?esc(short(nm(L.bases[i]))):'—')).join(' · ')+'</div>':'')+'</div></div>';
+ h+='<div class="board" style="margin-bottom:12px"><div class="blk">'+linescore(L.line,L.inn,L.opp,L.first,L.us,L.them)+'<div class="row" style="margin-top:12px"><span class="d" style="font-size:28px;flex:1">'+(L.half?'Baja':'Alta')+' del '+L.inning+'</span><span class="outs">'+[0,1,2].map(i=>'<i class="'+(i<L.outs?'on':'')+'"></i>').join('')+'</span><span class="mute">'+L.outs+' out'+(L.outs===1?'':'s')+'</span></div><p class="mute" style="margin:6px 0 0">Batea: <b style="color:#fff">'+(our?esc(S.team.name):esc(L.opp))+'</b></p></div><div class="blk">'+dia+'<div class="mute" style="font-size:14px;text-align:center">'+['1ra','2da','3ra'].map((b,i)=>b+': '+(L.bases[i]?(our?esc(short(nm(L.bases[i]))):'●'):'—')).join(' · ')+'</div>'+'</div></div>';
  if(our){const id=curBat(),nx=L.lineup[(L.bi+1)%L.lineup.length],b=LB(id);
-  h+='<div class="card" style="margin-bottom:12px"><div class="atbat">'+av(PL(id),'lg')+'<div style="flex:1"><p class="lbl">Al bate · turno '+(L.bi%L.lineup.length+1)+' del lineup</p><h2 style="font-size:34px">'+esc(nm(id))+'</h2><span class="mute">Hoy: '+b.h+' de '+b.ab+' · '+b.rbi+' RBI · Sigue: '+esc(nm(nx))+'</span></div></div><div class="plays" style="margin-top:14px">'+Object.entries(PLAYS).map(([k,p])=>'<button data-a="play" data-v="'+k+'" class="'+(p.hit?'hit':['so','out','sf'].includes(k)?'o':'')+'">'+p.l+'</button>').join('')+'</div><div class="row" style="margin-top:10px"><button class="btn sm" data-a="steal" '+(L.bases.some(Boolean)?'':'disabled')+'>Robo / corredor</button><button class="btn sm" data-a="lineupE">Editar lineup</button><button class="btn sm" data-a="skip">Saltar bateador</button><button class="btn sm" data-a="endhalf">Terminar media entrada</button></div></div>';
+  h+='<div class="card" style="margin-bottom:12px"><div class="atbat">'+av(PL(id),'lg')+'<div style="flex:1"><p class="lbl">Al bate · turno '+(L.bi%L.lineup.length+1)+' del lineup</p><h2 style="font-size:34px">'+esc(nm(id))+'</h2><span class="mute">Hoy: '+b.h+' de '+b.ab+' · '+b.rbi+' RBI · Sigue: '+esc(nm(nx))+'</span></div></div><div class="plays" style="margin-top:14px">'+playBtns()+'</div><div class="row" style="margin-top:10px"><button class="btn sm" data-a="steal" '+(L.bases.some(Boolean)?'':'disabled')+'>Robo / corredor</button><button class="btn sm" data-a="lineupE">Editar lineup</button><button class="btn sm" data-a="skip">Saltar bateador</button><button class="btn sm" data-a="endhalf">Terminar media entrada</button></div></div>';
  }else{const p=LP(L.pitcher);
-  h+='<div class="card" style="margin-bottom:12px"><div class="row"><div style="flex:1"><p class="lbl">Batea '+esc(L.opp)+'</p><h2 style="font-size:30px">Lanza: '+esc(nm(L.pitcher))+'</h2><span class="mute">Hoy: '+ip(p.outs)+' IP · '+p.h+' H · '+p.r+' C · '+p.bb+' BB · '+p.so+' K</span></div><label class="f" style="min-width:200px">Cambiar lanzador<select id="pchg">'+S.players.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===L.pitcher?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label></div><div class="plays" style="margin-top:14px"><button class="o" data-a="rv" data-v="out">Out</button><button class="o" data-a="rv" data-v="so">Ponche</button><button class="hit" data-a="rv" data-v="h">Hit</button><button data-a="rv" data-v="bb">Base por bolas</button><button class="hit" data-a="rv" data-v="run">Carrera rival +1</button><button data-a="rerr">Error nuestro</button></div><div class="row" style="margin-top:10px"><button class="btn sm" data-a="endhalf">Terminar media entrada</button></div></div>';}
+  h+='<div class="card" style="margin-bottom:12px"><div class="row"><div style="flex:1"><p class="lbl">Batea '+esc(L.opp)+' · bateador #'+((L.rbi||0)+1)+'</p><h2 style="font-size:30px">Lanza: '+esc(nm(L.pitcher))+'</h2><span class="mute">Hoy: '+ip(p.outs)+' IP · '+p.h+' H · '+p.r+' C · '+p.bb+' BB · '+p.so+' K</span></div><label class="f" style="min-width:200px">Cambiar lanzador<select id="pchg">'+S.players.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===L.pitcher?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label></div><div class="plays" style="margin-top:14px">'+playBtns()+'</div><div class="row" style="margin-top:10px"><button class="btn sm" data-a="steal" '+(L.bases.some(Boolean)?'':'disabled')+'>Robo / corredor</button><button class="btn sm" data-a="rv" data-v="run">Carrera rival +1 (corrección)</button><button class="btn sm" data-a="rerr">Anotar error sin jugada</button><button class="btn sm" data-a="endhalf">Terminar media entrada</button></div></div>';}
  h+='<div class="card"><p class="lbl">Jugada por jugada</p><div class="log">'+(L.log.map(x=>'<div>'+esc(x)+'</div>').join('')||'<p class="mute">Aún no hay jugadas.</p>')+'</div><p class="mute" style="margin-top:8px">El juego en curso se guarda en este dispositivo. Al tocar <b>Finalizar juego</b> se suma a las estadísticas.</p></div>';
  return h;
 }
@@ -424,7 +442,7 @@ function vSetup(){
 function gamesList(){const gs=games().reverse();
  return '<div class="card"><div class="row"><h2 style="font-size:28px;flex:1">Juegos de la temporada</h2><button class="btn sm edit" data-a="gedit" data-v="">+ Agregar juego a mano</button></div>'+(gs.map(g=>'<div class="row" style="border-bottom:1px solid var(--line);padding:10px 0"><span class="score '+(g.our>g.their?'':'l')+'" style="font-size:22px">'+g.our+'-'+g.their+'</span><div style="flex:1"><b>vs '+esc(g.opp)+'</b><div class="mute">'+esc(fdate(g.date,{day:'numeric',month:'short',year:'numeric'}))+(g.place?' · '+esc(g.place):'')+' · lanzador '+(g.speed==='lento'?'lento':'rápido')+'</div></div><button class="btn sm" data-a="game" data-v="'+esc(g.id)+'">Ver</button></div>').join('')||'<p class="mute">Aún no hay juegos. Anota uno en vivo o agrégalo a mano.</p>')+'</div>'}
 /* ---------- modales ---------- */
-function openM(t,body){$('mroot').innerHTML='<div class="mbg" data-a="mbg"><div class="modal" role="dialog" aria-modal="true" aria-label="'+esc(t)+'"><div class="mh"><h2>'+esc(t)+'</h2><button class="btn sm" data-a="close" aria-label="Cerrar">✕</button></div>'+body+'</div></div>'}
+function openM(t,body){if(!canEdit)body=body.replace(/<(div|button)[^>]*class="[^"]*\bedit\b[^"]*"[^>]*>[\s\S]*?<\/\1>/g,'');$('mroot').innerHTML='<div class="mbg" data-a="mbg"><div class="modal" role="dialog" aria-modal="true" aria-label="'+esc(t)+'"><div class="mh"><h2>'+esc(t)+'</h2><button class="btn sm" data-a="close" aria-label="Cerrar">✕</button></div>'+body+'</div></div>'}
 function closeM(){$('mroot').innerHTML='';ui.arm=''}
 const fld=(id,l,v,t='text',x='')=>'<div class="f"><label for="'+id+'">'+l+'</label><input type="'+t+'" id="'+id+'" value="'+esc(v??'')+'" '+x+'></div>';
 function readImg(file,max,png,cb){if(!file)return cb(null);const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL(png?'image/png':'image/jpeg',.82))};im.onerror=()=>{toast('No se pudo leer la imagen');cb(null)};im.src=r.result};r.readAsDataURL(file)}
@@ -458,11 +476,14 @@ function mGameForm(id){const g=id?S.games.find(x=>x.id===id):{opp:'',date:today(
  h+='<p class="lbl">Bateo · deja en 0 a quien no jugó. H es el total de hits (incluye 2B, 3B y HR)</p><div class="scroll tbl"><table><tr><th>Jugador</th>'+BK.map(k=>'<th>'+BL[k]+'</th>').join('')+'</tr>'+bids.map(i=>'<tr><td>'+esc(nm(i))+'</td>'+BK.map(k=>'<td><input type="number" min="0" inputmode="numeric" aria-label="'+esc(nm(i))+' '+BL[k]+'" data-b="'+esc(i)+'|'+k+'" value="'+(+(g.bat?.[i]?.[k])||0)+'"></td>').join('')+'</tr>').join('')+'</table></div>';
  h+='<p class="lbl" style="margin-top:12px">Pitcheo · IP como 5.2 = cinco entradas y dos outs</p><div class="scroll tbl"><table><tr><th>Lanzador</th><th>IP</th><th>H</th><th>C</th><th>BB</th><th>K</th></tr>'+pids.map(i=>{const p=g.pit?.[i]||{};return '<tr><td>'+esc(nm(i))+'</td><td><input type="text" inputmode="decimal" aria-label="IP" data-p="'+esc(i)+'|ip" value="'+(p.outs?ip(p.outs):'0')+'"></td>'+['h','r','bb','so'].map(k=>'<td><input type="number" min="0" aria-label="'+k+'" data-p="'+esc(i)+'|'+k+'" value="'+(+p[k]||0)+'"></td>').join('')+'</tr>'}).join('')+'</table></div>'+(pids.length?'':'<p class="mute">Marca a tus lanzadores en el Roster para que aparezcan aquí.</p>')+'<button class="btn red" style="width:100%;margin-top:14px">Guardar juego</button></form>';
  openM(id?'Editar juego':'Agregar juego a mano',h)}
-function mRunners(k){const mv=defaults(k),dl=['Out','1ra','2da','3ra','Anota'];
- const rbi0=k==='e'?0:mv.filter(m=>m.d===4).length;ui.pend={k,mv};
- openM(PLAYS[k].l,'<form id="rform"><p class="mute" style="margin-top:0">Revisa a dónde llegó cada uno y ajusta si hace falta.</p>'+mv.map((m,i)=>'<div class="f"><label for="rv'+i+'">'+(m.from?'Corredor en '+dl[m.from]+': ':'Bateador: ')+esc(nm(m.id))+'</label><select id="rv'+i+'">'+dl.map((l,d)=>(m.from&&d<m.from&&d!==0)?'':'<option value="'+d+'"'+(d===m.d?' selected':'')+'>'+l+'</option>').join('')+'</select></div>').join('')+fld('r_rbi','Carreras impulsadas (RBI) del bateador',rbi0,'number','min="0"')+'<button class="btn red" style="width:100%">Confirmar jugada</button></form>')}
+function mRunners(k){const our=ourTurn(),mv=defaults(k),dl=['Out','1ra','2da','3ra','Anota'];
+ const rbi0=(k==='e'||k==='dp')?0:mv.filter(m=>m.d===4).length;ui.pend={k,mv};
+ openM(plabel(k),'<form id="rform"><p class="mute" style="margin-top:0">Revisa a dónde llegó cada uno y ajusta si hace falta.</p>'+mv.map((m,i)=>'<div class="f"><label for="rv'+i+'">'+(m.from?'Corredor en '+dl[m.from]+': '+esc(rn(m.id)):'Bateador: '+(our?esc(nm(m.id)):'bateador de '+esc(L.opp)))+'</label><select id="rv'+i+'">'+dl.map((l,d)=>(m.from&&d<m.from&&d!==0)?'':'<option value="'+d+'"'+(d===m.d?' selected':'')+'>'+l+'</option>').join('')+'</select></div>').join('')
+  +(our?fld('r_rbi','Carreras impulsadas (RBI) del bateador',rbi0,'number','min="0"'):'')
+  +(!our&&k==='e'?'<div class="f"><label for="r_fld">¿Quién cometió el error?</label><select id="r_fld">'+S.players.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></div>':'')
+  +'<button class="btn red" style="width:100%">Confirmar jugada</button></form>')}
 function mSteal(){const dl=['','1ra','2da','3ra'];
- openM('Robo / corredor','<form id="stform"><div class="f"><label for="st_r">Corredor</label><select id="st_r">'+L.bases.map((id,i)=>id?'<option value="'+(i+1)+'">'+dl[i+1]+': '+esc(nm(id))+'</option>':'').join('')+'</select></div><div class="f"><label for="st_k">Qué pasó</label><select id="st_k"><option value="sb">Se robó la base</option><option value="adv">Avanzó una base (wild pitch, passed ball, etc.)</option><option value="out">Lo sacaron out</option></select></div><button class="btn red" style="width:100%">Confirmar</button></form>')}
+ openM('Robo / corredor','<form id="stform"><div class="f"><label for="st_r">Corredor</label><select id="st_r">'+L.bases.map((id,i)=>id?'<option value="'+(i+1)+'">'+dl[i+1]+': '+esc(rn(id))+'</option>':'').join('')+'</select></div><div class="f"><label for="st_k">Qué pasó</label><select id="st_k"><option value="sb">Se robó la base</option><option value="adv">Avanzó una base (wild pitch, passed ball, etc.)</option><option value="out">Lo sacaron out</option></select></div><button class="btn red" style="width:100%">Confirmar</button></form>')}
 function mLineup(){openM('Editar lineup','<form id="luform"><p class="mute" style="margin-top:0">Cambia a quien batea en cada turno (sustitutos).</p>'+L.lineup.map((id,i)=>'<div class="f"><label for="lu'+i+'">Turno '+(i+1)+'</label><select id="lu'+i+'">'+S.players.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>').join('')+'<div class="f"><label for="lu_add">Agregar bateador al final</label><select id="lu_add"><option value="">—</option>'+S.players.filter(p=>!L.lineup.includes(p.id)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select></div><button class="btn red" style="width:100%">Guardar lineup</button></form>')}
 function mFinish(){const pp=Object.keys(L.pit);const res=L.us>L.them?'Ganamos':L.us<L.them?'Perdimos':'Empate';
  openM('Finalizar juego','<form id="fform"><h2 style="font-size:40px">'+res+' '+L.us+'-'+L.them+'</h2><p class="mute">vs '+esc(L.opp)+'</p>'+(L.us!==L.them?'<div class="f"><label for="f_p">Lanzador '+(L.us>L.them?'ganador':'perdedor')+'</label><select id="f_p">'+[...new Set([...pp,L.pitcher])].map(i=>'<option value="'+esc(i)+'"'+(i===L.pitcher?' selected':'')+'>'+esc(nm(i))+'</option>').join('')+'</select></div>':'')+'<button class="btn red" style="width:100%">Guardar y sumar a las estadísticas</button></form><button class="btn warn" style="width:100%;margin-top:10px" data-a="discard">'+(ui.arm==='discard'?'¿Seguro? Se pierde lo anotado. Toca otra vez':'Descartar juego sin guardar')+'</button>')}
@@ -503,7 +524,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
  case'wipe':arm('wipe',()=>{S=DEF();save();closeM();render();toast('Datos borrados')});break;
  case'lu':ui.lineup=ui.lineup.includes(v)?ui.lineup.filter(x=>x!==v):[...ui.lineup,v];keepSetup();render();break;
  case'luup':case'ludn':{const i=+v,j=a==='luup'?i-1:i+1;if(j>=0&&j<ui.lineup.length){[ui.lineup[i],ui.lineup[j]]=[ui.lineup[j],ui.lineup[i]]}keepSetup();render();break}
- case'play':{const mv=defaults(v);if(mv.length===1&&(v==='so'||v==='out'||v==='hr'))applyPlay(v,mv,v==='hr'?1:0);else mRunners(v);break}
+ case'play':{if(v==='dp'&&!canDP())break;const mv=defaults(v);if(mv.length===1&&(v==='so'||v==='out'||v==='hr'))applyPlay(v,mv,v==='hr'?1:0);else mRunners(v);break}
  case'steal':mSteal();break;
  case'lineupE':mLineup();break;
  case'skip':snap();L.log.unshift('Se saltó a '+nm(curBat()));L.bi++;saveLive();render();break;
@@ -542,11 +563,12 @@ document.addEventListener('submit',async e=>{e.preventDefault();
  if(f.id==='setup'){keepSetup();if(!ui.lineup.length)return toast('Elige al menos un bateador');
   L={opp:val('s_opp'),date:val('s_date')||today(),place:val('s_place'),inn:Math.max(1,parseInt(val('s_inn'))||7),speed:val('s_speed'),first:val('s_first')==='1',lineup:[...ui.lineup],pitcher:val('s_pit'),inning:1,half:0,outs:0,bases:[null,null,null],bi:0,us:0,them:0,line:{us:[],them:[]},bat:{},pit:{},log:[],undo:[]};
   LP(L.pitcher);padCur();ui.lineup=[];for(const k of['opp','date','place','inn','speed','first','pit'])delete ui['s_'+k];saveLive();render();scrollTo(0,0)}
- if(f.id==='rform'){const{k,mv}=ui.pend;mv.forEach((m,i)=>m.d=+$('rv'+i).value);applyPlay(k,mv,parseInt(val('r_rbi'))||0)}
+ if(f.id==='rform'){const{k,mv}=ui.pend;mv.forEach((m,i)=>m.d=+$('rv'+i).value);applyPlay(k,mv,parseInt(val('r_rbi'))||0,val('r_fld'))}
  if(f.id==='stform'){const base=+val('st_r'),k=val('st_k'),id=L.bases[base-1];if(!id)return closeM();
   if(k!=='out'&&base<3&&L.bases[base])return toast('La base siguiente está ocupada');snap();L.bases[base-1]=null;
-  if(k==='out'){L.outs++;L.log.unshift(L.inning+(L.half?'B':'A')+' · '+nm(id)+' out en el corrido')}
-  else{if(k==='sb')LB(id).sb++;if(base===3){L.us++;padCur();L.line.us[L.inning-1]++;LB(id).r++}else L.bases[base]=id;L.log.unshift(L.inning+(L.half?'B':'A')+' · '+nm(id)+(k==='sb'?' se robó ':' avanzó a ')+(base===3?'home':['','1ra','2da','3ra'][base+1]))}
+  const our=ourTurn();
+  if(k==='out'){L.outs++;if(!our)LP(L.pitcher).outs++;L.log.unshift(L.inning+(L.half?'B':'A')+' · '+rn(id)+' out en el corrido')}
+  else{if(k==='sb'&&our)LB(id).sb++;if(base===3){padCur();if(our){L.us++;L.line.us[L.inning-1]++;LB(id).r++}else{L.them++;L.line.them[L.inning-1]++;LP(L.pitcher).r++}}else L.bases[base]=id;L.log.unshift(L.inning+(L.half?'B':'A')+' · '+rn(id)+(k==='sb'?' se robó ':' avanzó a ')+(base===3?'home':['','1ra','2da','3ra'][base+1]))}
   if(L.outs>=3)endHalf();saveLive();closeM();render()}
  if(f.id==='luform'){snap();L.lineup=L.lineup.map((_,i)=>val('lu'+i));const ad=val('lu_add');if(ad)L.lineup.push(ad);saveLive();closeM();render()}
  if(f.id==='eform'){snap();const id=val('e_id');LB(id).e++;L.log.unshift(L.inning+(L.half?'B':'A')+' · Error de '+nm(id));saveLive();closeM();render()}
