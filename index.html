@@ -61,6 +61,7 @@ main{max-width:1280px;margin:0 auto;padding:14px max(3vw,12px)}
 .hnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:#000a;color:#fff;font-size:28px;line-height:1;cursor:pointer}.hnav.p{left:8px}.hnav.n{right:8px}
 .hdots{position:absolute;top:10px;left:0;right:0;display:flex;gap:6px;justify-content:center}.hdots i{width:9px;height:9px;border-radius:50%;background:#fff7}.hdots i.on{background:var(--red2)}
 @media(max-width:700px){.hero.wc .in{max-width:100%}.hcar{position:relative;right:auto;top:auto;transform:none;width:calc(100% - 32px);margin:16px auto 0}}
+.netst{display:block;margin-top:2px;font-size:12px;font-weight:700;color:#bdb5b7}.netst.ok{color:#3fd58a}.netst.pend,.netst.saving{color:var(--gold)}.netst.off,.netst.err{color:var(--red2)}
 .hero .in{position:relative;z-index:1;padding:clamp(18px,4vw,36px);max-width:640px}
 .hero h1{font-size:clamp(48px,9vw,96px)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -210,15 +211,24 @@ async function load(){
  S.players=(p.data||[]).map(r=>Object.assign({},r.data,{id:r.id}));S.games=(g.data||[]).map(r=>Object.assign({},r.data,{id:r.id}));
  remember();loaded=true;if(!$('mroot').innerHTML)render();
 }
-let pubT=null,chain=Promise.resolve();
-function save(){if(!canEdit||!sb)return;dirty=true;clearTimeout(pubT);pubT=setTimeout(()=>{chain=chain.then(flush)},250)}
+let pubT=null,chain=Promise.resolve(),ver=0,net='',failed=0,recovered=false;
+const PEND='ti_pend';
+function persistPend(){try{localStorage.setItem(PEND,JSON.stringify({S,snap0}))}catch(e){}}
+function clearPend(){try{localStorage.removeItem(PEND)}catch(e){}}
+const NETT={ok:'Todo guardado ✓',saving:'Guardando…',pend:'Cambios pendientes',off:'Sin conexión · se enviará al volver el internet',err:'No se guardó · reintentando'};
+function paint(st){if(st)net=st;const el=$('netst');if(!el)return;el.className='netst '+net;el.textContent=canEdit&&net?NETT[net]:'';if(net==='ok')setTimeout(()=>{if(net==='ok'){net='';paint()}},4000)}
+const kick=()=>{if(dirty&&canEdit&&sb)chain=chain.then(flush)};
+function save(){if(!canEdit||!sb)return;dirty=true;ver++;persistPend();paint(navigator.onLine===false?'off':'pend');clearTimeout(pubT);pubT=setTimeout(kick,250)}
 async function flush(){
+ if(!canEdit||!sb||!dirty)return;const v=ver;paint('saving');
  const now=new Date().toISOString(),cj=JSON.stringify(cfgOf()),P=mapJ(S.players),G=mapJ(S.games),ops=[];
  if(cj!==snap0.cfg)ops.push(sb.from('config').upsert({id:1,data:JSON.parse(cj),updated_at:now}));
  const up1=(tb,M,old)=>{const rows=Object.keys(M).filter(id=>M[id]!==old[id]).map(id=>({id,data:JSON.parse(M[id]),updated_at:now}));if(rows.length)ops.push(sb.from(tb).upsert(rows));const del=Object.keys(old).filter(id=>!(id in M));if(del.length)ops.push(sb.from(tb).delete().in('id',del))};
  up1('jugadores',P,snap0.p);up1('juegos',G,snap0.g);
- if(ops.length){const res=await Promise.all(ops),bad=res.find(r=>r.error);if(bad){toast('No se guardó: '+bad.error.message);return}}
- snap0={cfg:cj,p:P,g:G};dirty=false;
+ if(ops.length){let res;try{res=await Promise.all(ops)}catch(e){res=[{error:{message:String(e&&e.message||e)}}]}const bad=res.find(r=>r.error);
+  if(bad){failed++;const off=navigator.onLine===false||/fetch|network|Failed/i.test(bad.error.message||'');paint(off?'off':'err');if(failed===1&&!off)toast('No se guardó: '+bad.error.message+'. Se reintentará solo.');persistPend();return}}
+ failed=0;snap0={cfg:cj,p:P,g:G};
+ if(ver===v){dirty=false;clearPend();paint('ok');if(recovered){recovered=false;load()}}else persistPend();
 }
 async function up(du){if(!du||!String(du).startsWith('data:'))return du;try{const[hd,b64]=du.split(',');const bin=atob(b64),arr=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);const b=new Blob([arr],{type:(hd.match(/data:([^;]+)/)||[])[1]||'image/jpeg'});const path=uid()+Date.now().toString(36)+(b.type==='image/png'?'.png':'.jpg');
  const{error}=await sb.storage.from('fotos').upload(path,b,{contentType:b.type,cacheControl:'31536000'});if(error)throw error;return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl}catch(e){toast('No se pudo subir la foto: '+(e.message||e));return ''}}
@@ -228,7 +238,11 @@ async function doImport(txt){let d;try{d=JSON.parse(txt);if(!d||!Array.isArray(d
  S=Object.assign(DEF(),d);S.team=Object.assign(DEF().team,d.team||{});if(!Array.isArray(S.gallery))S.gallery=[];closeM();toast('Importando… subiendo fotos, espera');
  await migrateImgs();save();render();toast('Respaldo importado')}
 async function refreshAuth(){if(!sb)return;const{data}=await sb.auth.getSession();USER=data.session?.user||null;
- if(USER){const r=await sb.rpc('es_editor');canEdit=!r.error&&r.data===true;if(!canEdit)toast('Este usuario no está en la lista de editores')}else canEdit=false;render()}
+ if(USER){let r;try{r=await sb.rpc('es_editor')}catch(e){r={error:e}}
+  if(r.error){let k='';try{k=localStorage.getItem('ti_editor')}catch(e){}canEdit=k===USER.id}
+  else{canEdit=r.data===true;try{canEdit?localStorage.setItem('ti_editor',USER.id):localStorage.removeItem('ti_editor')}catch(e){}if(!canEdit)toast('Este usuario no está en la lista de editores')}}
+ else canEdit=false;
+ render();if(dirty){if(canEdit){paint(navigator.onLine===false?'off':'pend');kick()}else toast('Hay cambios sin enviar en este teléfono. Entra para editar y se envían solos.')}}
 const saveLive=()=>{try{L?localStorage.setItem('ti_live',JSON.stringify(L)):localStorage.removeItem('ti_live')}catch(e){}};
 /* ---------- estadísticas ---------- */
 const Z=()=>Object.fromEntries(BK.map(k=>[k,0]));
@@ -266,8 +280,9 @@ function render(){
  ST=Object.fromEntries(S.players.map(p=>[p.id,pstat(p.id)]));
  document.body.classList.toggle('ro',!canEdit);document.title=S.team.name;
  const lg=img(S.team.logo);
- $('top').innerHTML='<span class="logo">'+(lg?'<img alt="" src="'+lg+'">':esc((S.team.name.replace(/^team\s+/i,'')[0]||'I').toUpperCase()))+'</span><div><b>'+esc(S.team.name)+'</b><small>'+esc(S.team.sub)+'</small></div><span class="sp"></span>'+(canEdit?'<button class="btn ghost sm" data-a="settings">Editar equipo</button><button class="btn ghost sm" data-a="logout">Salir</button>':'<button class="btn ghost sm" data-a="login">Entrar para editar</button>');
+ $('top').innerHTML='<span class="logo">'+(lg?'<img alt="" src="'+lg+'">':esc((S.team.name.replace(/^team\s+/i,'')[0]||'I').toUpperCase()))+'</span><div><b>'+esc(S.team.name)+'</b><small>'+esc(S.team.sub)+'</small><small id="netst" class="netst"></small></div><span class="sp"></span>'+(canEdit?'<button class="btn ghost sm" data-a="settings">Editar equipo</button><button class="btn ghost sm" data-a="logout">Salir</button>':'<button class="btn ghost sm" data-a="login">Entrar para editar</button>');
  const r=route();
+ setTimeout(paint,0);
  $('nav').innerHTML=ROUTES.map(([k,l,d])=>'<a href="#'+k+'" class="'+(k===r?'on':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+d+'"/></svg>'+(k==='anotar'&&!canEdit?'Juegos':l)+(k==='anotar'&&L&&canEdit?' •':'')+'</a>').join('');
  $('app').innerHTML=!loaded?'<p class="mute" style="padding:48px 0;text-align:center">Cargando…</p>':{inicio:vInicio,bateo:vBateo,lideres:vLideres,comparar:vComparar,roster:vRoster,anotar:vAnotar}[r]();
 }
@@ -538,7 +553,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();
  if(f.id==='fform'){const pp=val('f_p');const g={id:uid(),date:L.date,opp:L.opp,place:L.place,speed:L.speed,first:L.first,our:L.us,their:L.them,line:L.line,bat:L.bat,pit:L.pit,wp:L.us>L.them?pp:'',lp:L.us<L.them?pp:''};
   S.games.push(g);S.news.unshift({id:uid(),date:today(),title:(L.us>L.them?'Ganamos ':L.us<L.them?'Perdimos ':'Empatamos ')+L.us+'-'+L.them+' vs '+L.opp,text:'Juego anotado en vivo'+(L.place?' · '+L.place:'')+'.'});
   if(S.next&&S.next.opp.trim().toLowerCase()===L.opp.trim().toLowerCase())S.next=null;
-  L=null;saveLive();closeM();save();location.hash='inicio';render();toast('Juego guardado')}
+  L=null;saveLive();closeM();save();location.hash='inicio';render();toast(navigator.onLine===false?'Juego finalizado. Se enviará solo cuando vuelva el internet':'Juego guardado')}
 });
 function dl(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
 function dlCSV(){const rows=[['Jugador','Num','J',...BK.map(k=>BL[k]),'AVG','OBP','SLG','OPS','vs Rap','vs Lento']];
@@ -549,6 +564,9 @@ document.addEventListener('keydown',e=>{if(e.target.id==='hsc'&&(e.key==='ArrowR
 window.addEventListener('hashchange',()=>{closeM();render();scrollTo(0,0)});
 render();
 const obs=new MutationObserver(()=>{if($('setup'))restoreSetup()});obs.observe($('app'),{childList:true});
+{let pd=null;try{pd=JSON.parse(localStorage.getItem(PEND)||'null')}catch(e){}
+ if(pd&&pd.S&&pd.snap0){S=Object.assign(DEF(),pd.S);S.team=Object.assign(DEF().team,pd.S.team||{});snap0=pd.snap0;dirty=true;recovered=true;loaded=true}}
+window.addEventListener('online',kick);window.addEventListener('offline',()=>{if(dirty)paint('off')});setInterval(kick,20000);
 if(sb){load();refreshAuth();sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_IN'||ev==='SIGNED_OUT')setTimeout(refreshAuth,0)})}else load();
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&loaded&&!dirty&&!$('mroot').innerHTML)load()});
 }
