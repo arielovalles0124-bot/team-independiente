@@ -65,6 +65,7 @@ main{max-width:1280px;margin:0 auto;padding:14px max(3vw,12px)}
 .av.win{border:3px solid var(--gold);box-shadow:0 0 0 4px #f2b63240}
 .crown{display:block;font-size:30px;line-height:1;margin-bottom:-6px}.crown.sm{font-size:22px;margin-bottom:-4px}
 .cmpnote{margin-top:16px;background:#ffffff0d;border-radius:12px;padding:12px 16px;font-size:15px}.cmpnote p{margin:4px 0}.gold{color:var(--gold)}
+.abuso{margin-top:10px!important;font:clamp(22px,4.5vw,30px)/1.1 'Bebas Neue',Impact,sans-serif;color:#fff!important;background:var(--red);border-radius:10px;padding:8px 12px;display:inline-block}
 .wincard{margin-top:12px;text-align:center;background:linear-gradient(135deg,#2a2208,#0f0e10);border:1px solid #f2b63266;border-radius:16px;padding:16px}.wincard .av{margin:0 auto}.wincard h3{font-size:clamp(30px,6vw,44px);color:var(--gold);margin-top:8px}.wincard p{margin:4px 0 0;color:#ddd}
 .hero .in{position:relative;z-index:1;padding:clamp(18px,4vw,36px);max-width:640px}
 .hero h1{font-size:clamp(48px,9vw,96px)}
@@ -292,6 +293,15 @@ function render(){
  $('app').innerHTML=!loaded?'<p class="mute" style="padding:48px 0;text-align:center">Cargando…</p>':{inicio:vInicio,bateo:vBateo,lideres:vLideres,comparar:vComparar,roster:vRoster,anotar:vAnotar}[r]();
 }
 const emptyMsg=(t,btn)=>'<div class="empty">'+t+(btn?'<div style="margin-top:12px">'+btn+'</div>':'')+'</div>';
+const PTS=[['Sencillo','s',1],['Doble','d2',2],['Triple','d3',3],['Jonrón','hr',4],['Impulsada','rbi',1],['Anotada','r',1],['Base robada','sb',1],['Base por bolas','bb',.5],['Error','e',-1]];
+const POTM_MIN=10;
+const fpts=x=>Number.isInteger(x)?String(x):x.toFixed(1);
+function potmCalc(){const gs=S.games.filter(g=>/^\d{4}-\d{2}/.test(g.date||''));if(!gs.length)return null;const mk=gs.map(g=>g.date.slice(0,7)).sort().pop();
+ const tot={};for(const g of gs){if(g.date.slice(0,7)!==mk)continue;for(const id in g.bat||{}){if(!PL(id))continue;const t=tot[id]=tot[id]||Z();for(const k of BK)t[k]+=+g.bat[id][k]||0}}
+ const rows=Object.entries(tot).map(([id,t])=>{const v={s:t.h-t.d2-t.d3-t.hr,d2:t.d2,d3:t.d3,hr:t.hr,rbi:t.rbi,r:t.r,sb:t.sb,bb:t.bb,e:t.e};return{id,t,pts:PTS.reduce((a,[,k,p])=>a+(v[k]||0)*p,0)}}).filter(r=>r.t.ab+r.t.bb>0);
+ let q=rows.filter(r=>r.t.ab>=POTM_MIN),noMin=false;if(!q.length){q=rows;noMin=true}
+ q.sort((a,b)=>b.pts-a.pts||b.t.h-a.t.h||b.t.rbi-a.t.rbi);if(!q.length)return null;
+ return{mk,label:pd(mk+'-01').toLocaleDateString('es-DO',{month:'long',year:'numeric'}),rows:q,noMin}}
 function vInicio(){
  const T=team(),ph=img(S.team.photo),lgo=img(S.team.logo),gs=T.gs,last=gs[gs.length-1];
  const pitchers=S.players.filter(p=>p.pitcher).length;
@@ -301,8 +311,12 @@ function vInicio(){
  if(S.next){const d=pd(S.next.date),days=d?Math.round((d-pd(today()))/864e5):null;nx='<div class="row"><h3 style="font-size:26px;flex:1">vs '+esc(S.next.opp)+'</h3>'+(days!=null&&days>=0?'<span class="pill">'+(days===0?'Hoy':days===1?'Mañana':'En '+days+' días')+'</span>':'')+'</div><p class="mute" style="margin:4px 0 0">'+esc(fdate(S.next.date))+(S.next.time?' · '+esc(S.next.time):'')+(S.next.place?' · '+esc(S.next.place):'')+'</p>'}
  let lg='<p class="mute">Todavía no hay juegos.</p>';
  if(last){const won=last.our>last.their;lg='<div class="row"><span class="score '+(won?'':'l')+'">'+last.our+'-'+last.their+'</span><div><h3 style="font-size:22px">'+(won?'Ganamos':last.our<last.their?'Perdimos':'Empatamos')+' vs '+esc(last.opp)+'</h3><span class="mute">'+esc(fdate(last.date,{weekday:'short',day:'numeric',month:'short'}))+(last.place?' · '+esc(last.place):'')+'</span></div></div><button class="lnk" style="margin-top:8px" data-a="game" data-v="'+esc(last.id)+'">Ver el juego ›</button>'}
- const pm=S.potm&&PL(S.potm.id);
- h+='<div class="g g3"><div class="card"><div class="row"><p class="lbl" style="flex:1">Próximo juego</p><button class="lnk edit" data-a="next">Editar</button></div>'+nx+'</div><div class="card"><p class="lbl">Último juego</p>'+lg+'</div><div class="card"><div class="row"><p class="lbl" style="flex:1">Pelotero del mes</p><button class="lnk edit" data-a="potm">Editar</button></div>'+(pm?'<div class="row">'+av(pm)+'<div><h3 style="font-size:24px">'+esc(pm.name)+'</h3><span class="mute">'+esc(S.potm.month)+'</span></div></div>':'<p class="mute">Sin elegir todavía.</p>')+'</div></div>';
+ const man=S.potm&&S.potm.id&&PL(S.potm.id),PC=potmCalc(),top=PC&&PC.rows[0],pm=man||(top&&PL(top.id));
+ let pmh='<p class="mute">Todavía no hay juegos para calcularlo.</p>';
+ if(man)pmh='<div class="row">'+av(man)+'<div><h3 style="font-size:24px">'+esc(man.name)+'</h3><span class="mute">'+esc(S.potm.month)+' · elegido por el equipo</span></div></div>';
+ else if(top){const t=top.t;pmh='<div class="row">'+av(pm)+'<div><h3 style="font-size:24px">'+esc(pm.name)+'</h3><span class="mute">'+esc(PC.label)+' · <b style="color:var(--red2)">'+fpts(top.pts)+' pts</b></span><div class="mute" style="font-size:13px">'+t.h+' H · '+t.hr+' HR · '+t.rbi+' RBI · '+t.r+' C</div></div></div>'}
+ if(PC)pmh+='<button class="lnk" style="margin-top:8px" data-a="potmhow">¿Cómo se calcula? ›</button>';
+ h+='<div class="g g3"><div class="card"><div class="row"><p class="lbl" style="flex:1">Próximo juego</p><button class="lnk edit" data-a="next">Editar</button></div>'+nx+'</div><div class="card"><p class="lbl">Último juego</p>'+lg+'</div><div class="card"><div class="row"><p class="lbl" style="flex:1">Pelotero del mes</p><button class="lnk edit" data-a="potm">Editar</button></div>'+pmh+'</div></div>';
  const ld=[['avg','AVG'],['hr','HR'],['rbi','RBI'],['pso','K']].map(([k,l])=>{const p=ranked(k,true)[0];return '<div>'+(p?av(p):'<span class="av">–</span>')+'<div><span class="mute" style="font-size:12px">'+l+'</span><div class="d" style="font-size:24px">'+(p?fv(k,ST[p.id][k]):'—')+'</div><div style="font-size:13px;font-weight:600">'+(p?esc(p.name):'Sin datos')+'</div></div></div>'}).join('');
  const nw=S.news.slice(0,6).map(n=>'<div><div class="row"><span class="mute" style="font-size:12px;flex:1">'+esc(fdate(n.date,{day:'numeric',month:'short'}))+'</span><button class="lnk edit" data-a="newsdel" data-v="'+esc(n.id)+'">'+(ui.arm==='n'+n.id?'¿Borrar? Toca otra vez':'Borrar')+'</button></div><b>'+esc(n.title)+'</b><div class="mute">'+esc(n.text)+'</div></div>').join('');
  h+='<div class="g g2"><div class="card"><div class="row"><h2 style="font-size:28px;flex:1">Líderes</h2><a class="lnk" href="#lideres">Todos los líderes ›</a></div><div class="leadmini" style="margin-top:10px">'+ld+'</div></div><div class="card"><div class="row"><h2 style="font-size:28px;flex:1">Lo último</h2><button class="btn sm edit" data-a="news">+ Noticia</button></div><div class="news">'+(nw||'<p class="mute">No hay noticias todavía. Cada juego que finalices se agrega aquí solo.</p>')+'</div></div></div>';
@@ -349,14 +363,18 @@ function vLideres(){
   return '<div class="card lc"><p class="lbl">'+M[k].l+'</p><div class="tp">'+av(a[0])+'<span class="d">'+fv(k,ST[a[0].id][k])+'</span></div><h3 style="font-size:20px;margin-top:4px">'+esc(a[0].name)+'</h3>'+a.slice(1,3).map((p,i)=>'<div class="ln"><span class="rk">'+(i+2)+'</span><div style="flex:1">'+esc(short(p.name))+'<div class="bar"><i style="width:'+ST[p.id][k]/mx*100+'%"></i></div></div><b>'+fv(k,ST[p.id][k])+'</b></div>').join('')+'</div>'}).join('')+'</div>';
  return h;
 }
+function hotDuo(){const gs=games().slice(-5);if(!gs.length)return null;const tot={};
+ for(const g of gs)for(const id in g.bat||{}){if(!PL(id))continue;const t=tot[id]=tot[id]||Z();for(const k of BK)t[k]+=+g.bat[id][k]||0}
+ const rows=Object.entries(tot).filter(([,t])=>t.ab>0).map(([id,t])=>{const v={s:t.h-t.d2-t.d3-t.hr,d2:t.d2,d3:t.d3,hr:t.hr,rbi:t.rbi,r:t.r,sb:t.sb,bb:t.bb,e:t.e};return{id,t,pts:PTS.reduce((a,[,k,p])=>a+(v[k]||0)*p,0)}}).sort((a,b)=>b.pts-a.pts||b.t.h-a.t.h);
+ return rows.length>=2?{n:gs.length,p:rows.slice(0,2)}:null}
 function vComparar(){
  let h='<h1 class="ptitle">Comparador</h1>';
  if(S.players.length<2)return h+emptyMsg('Necesitas al menos 2 jugadores en el Roster para comparar.','<a class="btn red" href="#roster">Ir al Roster</a>');
- const CK=['avg','obp','slg','ops','hr','rbi','r','h','sb','rap','len'];const lead=n=>{const x=ST[ui.c1],y=ST[ui.c2];if(!x||!y||ui.c1===ui.c2)return false;let p=0,q=0;for(const k of CK){if(x[k]>y[k])p++;else if(y[k]>x[k])q++}return n===1?p>q:q>p};
+ const CK=['avg','obp','slg','ops','hr','rbi','r','h','rap','len'];const lead=n=>{const x=ST[ui.c1],y=ST[ui.c2];if(!x||!y||ui.c1===ui.c2)return false;let p=0,q=0;for(const k of CK){if(x[k]>y[k])p++;else if(y[k]>x[k])q++}return n===1?p>q:q>p};
  const opts=v=>'<option value="">Toca para elegir</option>'+S.players.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===v?' selected':'')+'>'+esc(p.name)+'</option>').join('');
  h+='<div class="blk" style="margin-bottom:12px"><h2 style="font-size:34px">¿Quieres comparar jugadores?</h2><p class="mute">Elige a dos y te decimos, con los números en la mano, quién está rindiendo mejor.</p><div class="vs" style="margin-top:12px"><div>'+(PL(ui.c1)?(lead(1)?'<span class="crown sm">👑</span>':'')+av(PL(ui.c1),'lg'+(lead(1)?' win':'')):'')+'<select id="c1" aria-label="Jugador 1">'+opts(ui.c1)+'</select></div><span class="d" style="font-size:30px">VS</span><div>'+(PL(ui.c2)?(lead(2)?'<span class="crown sm">👑</span>':'')+av(PL(ui.c2),'lg'+(lead(2)?' win':'')):'')+'<select id="c2" aria-label="Jugador 2">'+opts(ui.c2)+'</select></div></div>';
  const a=PL(ui.c1),b=PL(ui.c2);
- if(a&&b&&a!==b){const A=ST[a.id],B=ST[b.id];const ks=['avg','obp','slg','ops','hr','rbi','r','h','sb','rap','len'];let wa=0,wb=0;
+ if(a&&b&&a!==b){const A=ST[a.id],B=ST[b.id];const ks=['avg','obp','slg','ops','hr','rbi','r','h','rap','len'];let wa=0,wb=0;
   const rows=ks.map(k=>{const x=A[k],y=B[k],mx=Math.max(x,y)||1;if(x>y)wa++;else if(y>x)wb++;return '<div class="cmprow"><b class="'+(x>y?'w':'')+'">'+fv(k,x)+'</b><div class="bar l"><i style="width:'+x/mx*100+'%"></i></div><span style="text-align:center">'+M[k].l+'</span><div class="bar"><i style="width:'+y/mx*100+'%;background:var(--gold)"></i></div><b class="'+(y>x?'w':'')+'">'+fv(k,y)+'</b></div>'}).join('');
   const LA=ks.filter(k=>A[k]>B[k]).map(k=>M[k].l),LBk=ks.filter(k=>B[k]>A[k]).map(k=>M[k].l),LT=ks.filter(k=>A[k]===B[k]).map(k=>M[k].l);
   const W=wa>wb?a:wb>wa?b:null,Lo=W===a?b:a,WL=W===a?LA:LBk,LL=W===a?LBk:LA,lst=x=>x.length?esc(x.join(', ')):'ningún renglón';
@@ -364,13 +382,12 @@ function vComparar(){
   if(W)note+='<p><b class="gold">'+esc(short(W.name))+' gana en:</b> '+lst(WL)+'</p><p><b>'+esc(short(Lo.name))+' gana en:</b> '+lst(LL)+'</p>';
   else note+='<p><b class="gold">'+esc(short(a.name))+' gana en:</b> '+lst(LA)+'</p><p><b class="gold">'+esc(short(b.name))+' gana en:</b> '+lst(LBk)+'</p>';
   if(LT.length)note+='<p><b>Empatan en:</b> '+lst(LT)+'</p>';note+='</div>';
-  const card=W?'<div class="wincard"><span class="crown">👑</span>'+av(W,'lg win')+'<h3 class="d">'+esc(W.name)+'</h3><p>Gana en <b>'+WL.length+' de '+ks.length+'</b> renglones</p></div>':'<div class="wincard"><h3 class="d">Están parejos</h3><p>Cada uno gana en <b>'+wa+'</b> renglones</p></div>';
+  const card=W?'<div class="wincard"><span class="crown">👑</span>'+av(W,'lg win')+'<h3 class="d">'+esc(W.name)+'</h3><p>Gana en <b>'+WL.length+' de '+ks.length+'</b> renglones</p>'+(WL.length>=9?'<p class="abuso">¡No los vuelvas a comparar, esto es un abuso!</p>':'')+'</div>':'<div class="wincard"><h3 class="d">Están parejos</h3><p>Cada uno gana en <b>'+wa+'</b> renglones</p></div>';
   h+='<div style="margin-top:16px">'+rows+'</div>'+note+card;
  }else h+='<p class="mute" style="text-align:center;margin-top:14px">Elige a los dos jugadores.</p>';
  h+='</div>';
- const q=S.players.filter(p=>ST[p.id].ab>0);let best=null;
- for(let i=0;i<q.length;i++)for(let j=i+1;j<q.length;j++){const d=Math.abs(ST[q[i].id].avg-ST[q[j].id].avg);if(!best||d<best[2])best=[q[i],q[j],d]}
- if(best)h+='<div class="blk" style="text-align:center"><p class="lbl" style="color:var(--gold)">Duelo del momento · números parecidos</p><div class="vs">'+[best[0],best[1]].map(p=>'<div>'+av(p,'lg')+'<h3 style="font-size:22px;margin-top:6px">'+esc(short(p.name))+'</h3><span class="mute">'+avg(ST[p.id].avg)+' AVG · '+ST[p.id].hr+' HR</span></div>').join('<span class="d" style="font-size:26px">VS</span>')+'</div><button class="btn red" style="margin-top:12px" data-a="duel" data-v="'+esc(best[0].id)+'|'+esc(best[1].id)+'">Ver quién gana</button></div>';
+ const hot=hotDuo();
+ if(hot)h+='<div class="blk" style="text-align:center"><p class="lbl" style="color:var(--gold)">🔥 Duelo de los más calientes · últimos '+hot.n+' juegos</p><div class="vs">'+hot.p.map(r=>'<div>'+av(PL(r.id),'lg')+'<h3 style="font-size:22px;margin-top:6px">'+esc(short(nm(r.id)))+'</h3><span class="mute">'+fpts(r.pts)+' pts · '+avg(r.t.ab?r.t.h/r.t.ab:0)+' AVG · '+r.t.hr+' HR</span></div>').join('<span class="d" style="font-size:26px">VS</span>')+'</div><button class="btn red" style="margin-top:12px" data-a="duel" data-v="'+esc(hot.p[0].id)+'|'+esc(hot.p[1].id)+'">Ver quién gana</button></div>';
  return h;
 }
 function vRoster(){
@@ -511,7 +528,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
  case'ppos':ui.fpos=ui.fpos.includes(v)?ui.fpos.filter(x=>x!==v):[...ui.fpos,v];t.classList.toggle('on');break;
  case'next':openM('Próximo juego','<form id="nform">'+fld('n_opp','Rival',S.next?.opp,'text','required')+'<div class="g g2" style="margin:0">'+fld('n_date','Fecha',S.next?.date||today(),'date')+fld('n_time','Hora',S.next?.time,'time')+'</div>'+fld('n_place','Lugar',S.next?.place)+'<button class="btn red" style="width:100%">Guardar</button></form>'+(S.next?'<button class="btn warn" style="width:100%;margin-top:10px" data-a="nclear">Quitar próximo juego</button>':''));break;
  case'nclear':S.next=null;save();closeM();render();break;
- case'potm':if(!S.players.length){toast('Primero agrega jugadores al Roster');break}openM('Pelotero del mes','<form id="mform"><div class="f"><label for="m_id">Jugador</label><select id="m_id">'+S.players.map(p=>'<option value="'+esc(p.id)+'"'+(S.potm?.id===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>'+fld('m_month','Mes',S.potm?.month||new Date().toLocaleDateString('es-DO',{month:'long',year:'numeric'}))+'<button class="btn red" style="width:100%">Guardar</button></form>'+(S.potm?'<button class="btn warn" style="width:100%;margin-top:10px" data-a="mclear">Quitar</button>':''));break;
+ case'potm':if(!S.players.length){toast('Primero agrega jugadores al Roster');break}openM('Pelotero del mes','<form id="mform"><p class="mute" style="margin-top:0">Déjalo en <b>Automático</b> para que se calcule solo por puntos, o elige a un jugador para fijarlo a mano.</p><div class="f"><label for="m_id">Jugador</label><select id="m_id"><option value="">Automático (por puntos)</option>'+S.players.map(p=>'<option value="'+esc(p.id)+'"'+(S.potm?.id===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div>'+fld('m_month','Mes',S.potm?.month||new Date().toLocaleDateString('es-DO',{month:'long',year:'numeric'}))+'<button class="btn red" style="width:100%">Guardar</button></form>');break;
+ case'potmhow':{const P=potmCalc();if(!P)break;openM('Pelotero del mes','<p class="mute" style="margin-top:0">Se calcula solo con los juegos de <b>'+esc(P.label)+'</b>. Cada jugada suma puntos y gana el que más tenga. Para competir hacen falta al menos '+POTM_MIN+' turnos al bate en el mes'+(P.noMin?' (nadie llega todavía, así que por ahora cuentan todos)':'')+'.</p><div class="scroll"><table><tr><th>Jugada</th><th>Puntos</th></tr>'+PTS.map(([l,,p])=>'<tr><td>'+l+'</td><td>'+(p>0?'+':'')+fpts(p)+'</td></tr>').join('')+'</table></div><p class="lbl" style="margin-top:14px">Tabla del mes</p><div class="scroll"><table><tr><th>Jugador</th><th>VB</th><th>H</th><th>HR</th><th>RBI</th><th>Pts</th></tr>'+P.rows.slice(0,8).map(r=>'<tr><td>'+esc(nm(r.id))+'</td><td>'+r.t.ab+'</td><td>'+r.t.h+'</td><td>'+r.t.hr+'</td><td>'+r.t.rbi+'</td><td><b>'+fpts(r.pts)+'</b></td></tr>').join('')+'</table></div>'+(S.potm&&S.potm.id?'<p class="mute">Ahora mismo está fijado a mano por el equipo.</p>':''));break}
  case'mclear':S.potm=null;save();closeM();render();break;
  case'news':openM('Nueva noticia','<form id="wform">'+fld('w_date','Fecha',today(),'date')+fld('w_title','Título',''+'','text','required')+'<div class="f"><label for="w_text">Texto</label><textarea id="w_text"></textarea></div><button class="btn red" style="width:100%">Publicar</button></form>');break;
  case'newsdel':arm('n'+v,()=>{S.news=S.news.filter(n=>n.id!==v);save();render()});break;
@@ -554,7 +572,7 @@ document.addEventListener('submit',async e=>{e.preventDefault();
  if(f.id==='sform'){readImg($('t_photo').files[0],1400,false,ph=>readImg($('t_logo').files[0],600,false,lg=>readImg($('t_gal')?.files[0],1000,false,async ga=>{if(ph||lg||ga)toast('Subiendo fotos…');const G=gl();S.gallery=G.map((x,i)=>({img:x.img,cap:val('gcap'+i)})).filter((x,i)=>!$('gdel'+i)?.checked);if(ga){const u=await up(ga);if(u)S.gallery.push({img:u,cap:val('t_galcap')})}const t=S.team;Object.assign(t,{name:val('t_name')||'Team Independiente',sub:val('t_sub'),desc:val('t_desc'),season:val('t_season'),minAB:Math.max(0,parseInt(val('t_min'))||0)});
   if(ph)t.photo=await up(ph);else if($('t_nophoto')?.checked)t.photo='';if(lg)t.logo=await up(lg);else if($('t_nologo')?.checked)t.logo='';save();closeM();render()})))}
  if(f.id==='nform'){S.next={opp:val('n_opp'),date:val('n_date'),time:val('n_time'),place:val('n_place')};save();closeM();render()}
- if(f.id==='mform'){S.potm={id:val('m_id'),month:val('m_month')};save();closeM();render()}
+ if(f.id==='mform'){const id=val('m_id');S.potm=id?{id,month:val('m_month')}:null;save();closeM();render()}
  if(f.id==='wform'){S.news.unshift({id:uid(),date:val('w_date')||today(),title:val('w_title'),text:val('w_text')});save();closeM();render()}
  if(f.id==='gform'){let g=v?S.games.find(x=>x.id===v):null;if(!g){g={id:uid(),line:{us:[],them:[]},first:true};S.games.push(g)}
   const bat={},pit={};f.querySelectorAll('[data-b]').forEach(i=>{const[id,k]=i.dataset.b.split('|');const n=Math.max(0,parseInt(i.value)||0);if(n){(bat[id]=bat[id]||Z())[k]=n}});
