@@ -285,7 +285,7 @@ function render(){
  ST=Object.fromEntries(S.players.map(p=>[p.id,pstat(p.id)]));
  document.body.classList.toggle('ro',!canEdit);document.title=S.team.name;
  const lg=img(S.team.logo);
- $('top').innerHTML='<span class="logo">'+(lg?'<img alt="" src="'+lg+'">':esc((S.team.name.replace(/^team\s+/i,'')[0]||'I').toUpperCase()))+'</span><div><b>'+esc(S.team.name)+'</b><small>'+esc(S.team.sub)+'</small><small id="netst" class="netst"></small></div><span class="sp"></span>'+(canEdit?'<button class="btn ghost sm" data-a="settings">Editar equipo</button><button class="btn ghost sm" data-a="logout">Salir</button>':'<button class="btn ghost sm" data-a="login">Entrar para editar</button>');
+ $('top').innerHTML='<span class="logo">'+(lg?'<img alt="" src="'+lg+'">':esc((S.team.name.replace(/^team\s+/i,'')[0]||'I').toUpperCase()))+'</span><div><b>'+esc(S.team.name)+'</b><small>'+esc(S.team.sub)+'</small><small id="netst" class="netst"></small></div><span class="sp"></span>'+(isStandalone()?'':'<button class="btn ghost sm" data-a="install" aria-label="Instalar la app">⬇ Instalar</button>')+(canEdit?'<button class="btn ghost sm" data-a="settings">Editar equipo</button><button class="btn ghost sm" data-a="logout">Salir</button>':'<button class="btn ghost sm" data-a="login">Entrar para editar</button>');
  const r=route();
  setTimeout(paint,0);
  if(!canEdit)setTimeout(()=>document.querySelectorAll('#app .edit,#top .edit').forEach(e=>e.remove()),0);
@@ -302,6 +302,18 @@ function potmCalc(){const gs=S.games.filter(g=>/^\d{4}-\d{2}/.test(g.date||''));
  let q=rows.filter(r=>r.t.ab>=POTM_MIN),noMin=false;if(!q.length){q=rows;noMin=true}
  q.sort((a,b)=>b.pts-a.pts||b.t.h-a.t.h||b.t.rbi-a.t.rbi);if(!q.length)return null;
  return{mk,label:pd(mk+'-01').toLocaleDateString('es-DO',{month:'long',year:'numeric'}),rows:q,noMin}}
+let instEv=null;
+const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+async function doInstall(){
+ if(instEv){instEv.prompt();try{const r=await instEv.userChoice;if(r&&r.outcome==='accepted')toast('¡Listo! La app se está instalando')}catch(e){}instEv=null;return}
+ const ios=isIOS();
+ openM('Instalar la app',ios
+  ?'<p class="mute" style="margin-top:0">En iPhone se instala desde Safari:</p><ol style="line-height:1.9;padding-left:20px"><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Baja y toca <b>Agregar a pantalla de inicio</b>.</li><li>Toca <b>Agregar</b>.</li></ol><p class="mute">Te queda el logo del equipo en la pantalla, como una app.</p>'
+  :'<p class="mute" style="margin-top:0">Si no salió la ventana para instalar:</p><ol style="line-height:1.9;padding-left:20px"><li>Abre esta página en <b>Chrome</b>.</li><li>Toca el menú <b>⋮</b> (arriba a la derecha).</li><li>Toca <b>Instalar app</b> o <b>Agregar a pantalla de inicio</b>.</li><li>Confirma con <b>Instalar</b>.</li></ol><p class="mute">Si ya la tienes instalada, búscala en tu pantalla de inicio.</p>')}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
+window.addEventListener('appinstalled',()=>{instEv=null;toast('App instalada');render()});
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 function vInicio(){
  const T=team(),ph=img(S.team.photo),lgo=img(S.team.logo),gs=T.gs,last=gs[gs.length-1];
  const pitchers=S.players.filter(p=>p.pitcher).length;
@@ -511,6 +523,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t
  const arm=(key,fn)=>{if(ui.arm===key){ui.arm='';fn()}else{ui.arm=key;t.textContent='¿Seguro? Toca otra vez'}};
  switch(a){
  case'close':case'mbg':closeM();break;
+ case'install':doInstall();break;
  case'login':openM('Entrar para editar','<form id="lform">'+fld('l_email','Correo',localStorage.getItem('ti_email')||'','email','required autocomplete="username"')+fld('l_pass','Clave','','password','required autocomplete="current-password"')+'<button class="btn red" style="width:100%">Entrar</button></form>');break;
  case'logout':sb.auth.signOut();break;
  case'bkpaste':doImport($('bktxt').value);break;
